@@ -94,6 +94,8 @@
     <string name="CommunicationWindow__banner_reply_time">Usual reply time: %1$s</string>
     <!-- Banner row quoting the recipient's personal note. Placeholder is the note. -->
     <string name="CommunicationWindow__banner_personal_note">\"%1$s\"</string>
+    <!-- Accessibility label of the cloud in the chat list's top bar, shown while the user's own communication window is closed -->
+    <string name="CommunicationWindow__closed_cloud">Your communication window is closed</string>
 
     <!-- Connect WhatsApp feature -->
     <!-- Title of the Connect WhatsApp entry card shown at the top of the chat list -->
