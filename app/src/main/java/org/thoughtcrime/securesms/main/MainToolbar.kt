@@ -409,6 +409,7 @@ private fun PrimaryToolbar(
     actions = {
       NotificationProfileAction(state, callback)
       ProxyAction(state, callback)
+      if (state.destination == MainNavigationListLocation.CHATS) com.smarttmessenger.communicationwindow.ui.chatlist.SmarttWindowClosedCloud() // [Smartt: comm-window]
 
       IconButtons.IconButton(
         onClick = callback::onSearchClick,

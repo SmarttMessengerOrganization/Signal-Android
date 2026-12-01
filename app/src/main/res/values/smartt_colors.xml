@@ -11,4 +11,7 @@
     <color name="smartt_pro_affirmative">#09A523</color>
     <!-- Shop screen: warm plate the product images sit on, intentionally the same in light and dark. -->
     <color name="smartt_shop_plate">#F5F3EF</color>
+
+    <!-- Communication window: the cloud in the chat list's top bar while the user's own window is closed. Same purple as iOS. -->
+    <color name="smartt_window_closed_cloud">#6B2EE8</color>
 </resources>
