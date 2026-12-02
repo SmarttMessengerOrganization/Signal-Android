@@ -71,16 +71,23 @@ jobs:
         working-directory: libsignal
         run: |
           set -euo pipefail
+          # libsignal's build tools, as on the VPS (docs/harness/server/01-root.sh): protoc, cmake, clang
+          sudo apt-get update -q
+          sudo apt-get install -y -q protobuf-compiler cmake clang libclang-dev
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
           TOOLCHAIN="$(cat rust-toolchain)"
           rustup toolchain install "$TOOLCHAIN" --profile minimal
           # shellcheck disable=SC2086 # a list of targets
           rustup target add --toolchain "$TOOLCHAIN" $RUST_ANDROID_TARGETS
 
+      # The runner has 16 GB. Signal's gradle.properties asks 12 GB for Gradle, and the Kotlin daemon
+      # would start a second JVM, so Gradle gets 10 GB and Kotlin compiles inside it.
       - name: Build the release bundle
         working-directory: Signal-Android
         run: >-
           ./gradlew --no-daemon -PandroidArchs="$ANDROID_ARCHS"
+          -Dorg.gradle.jvmargs="-Xmx10g -Xms256m -XX:MaxMetaspaceSize=1g"
+          -Pkotlin.compiler.execution.strategy=in-process
           -PsmarttVersionCode="${{ steps.version.outputs.code }}"
           :Signal-Android:bundlePlayProdRelease
 
