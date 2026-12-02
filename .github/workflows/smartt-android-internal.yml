@@ -1,0 +1,116 @@
+# Smartt: on every push to the branch below, builds the release bundle, signs it with the upload key
+# and publishes it to Play's internal testing track. Temporary.
+#
+# Reads repository secrets ANDROID_UPLOAD_KEYSTORE_BASE64, ANDROID_UPLOAD_KEYSTORE_PASSWORD,
+# ANDROID_UPLOAD_KEY_ALIAS, ANDROID_UPLOAD_KEY_PASSWORD and PLAY_SERVICE_ACCOUNT_JSON, and the
+# repository variable ANDROID_VERSION_CODE_BASE. versionCode = ANDROID_VERSION_CODE_BASE + run number.
+#
+# The repository is public, so nothing built here is uploaded as an artifact.
+
+name: Smartt Play internal testing
+
+on:
+  push:
+    branches:
+      - communication-window-7.51.2
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smartt-play-internal
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build, sign and publish to internal testing
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      LIBSIGNAL_REF: smartt-0.77.1
+      # Phones only: testers don't use x86 devices, and each ABI is a separate Rust build.
+      ANDROID_ARCHS: arm,arm64
+      RUST_ANDROID_TARGETS: aarch64-linux-android armv7-linux-androideabi
+      NDK_VERSION: 28.0.13004108 # signalNdkVersion in constants.gradle.kts
+    steps:
+      - name: Check out Signal-Android
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: Signal-Android
+
+      - name: Check out libsignal next to it (gradle.properties points at ../libsignal)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: SmarttMessengerOrganization/libsignal
+          ref: ${{ env.LIBSIGNAL_REF }}
+          path: libsignal
+
+      - name: Compute the version code
+        id: version
+        env:
+          BASE: ${{ vars.ANDROID_VERSION_CODE_BASE }}
+        run: |
+          set -euo pipefail
+          if ! [[ "${BASE:-}" =~ ^[0-9]+$ ]]; then
+            echo "::error::Set the ANDROID_VERSION_CODE_BASE variable to a number above the last version code in Play."
+            exit 1
+          fi
+          echo "code=$(( BASE + GITHUB_RUN_NUMBER ))" >> "$GITHUB_OUTPUT"
+          echo "Version code: $(( BASE + GITHUB_RUN_NUMBER ))"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up the NDK and libsignal's Rust toolchain
+        working-directory: libsignal
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
+          TOOLCHAIN="$(cat rust-toolchain)"
+          rustup toolchain install "$TOOLCHAIN" --profile minimal
+          # shellcheck disable=SC2086 # a list of targets
+          rustup target add --toolchain "$TOOLCHAIN" $RUST_ANDROID_TARGETS
+
+      - name: Build the release bundle
+        working-directory: Signal-Android
+        run: >-
+          ./gradlew --no-daemon -PandroidArchs="$ANDROID_ARCHS"
+          -PsmarttVersionCode="${{ steps.version.outputs.code }}"
+          :Signal-Android:bundlePlayProdRelease
+
+      - name: Sign the bundle with the upload key
+        working-directory: Signal-Android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          AAB="$(find app/build/outputs/bundle/playProdRelease -name '*.aab' | head -n1)"
+          [ -n "$AAB" ] || { echo "::error::No bundle found"; exit 1; }
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 \
+            -keystore "$RUNNER_TEMP/upload.keystore" \
+            -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD \
+            -signedjar "$RUNNER_TEMP/smartt-release.aab" "$AAB" "$KEY_ALIAS"
+          jarsigner -verify "$RUNNER_TEMP/smartt-release.aab" > /dev/null
+          echo "Signed $(basename "$AAB")"
+
+      - name: Remove the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.keystore"
+
+      - name: Publish to internal testing
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.smarttmessenger.app
+          releaseFiles: ${{ runner.temp }}/smartt-release.aab
+          releaseName: ${{ steps.version.outputs.code }} (${{ github.sha }})
+          track: internal
+          status: completed
+          mappingFile: Signal-Android/app/build/outputs/mapping/playProdRelease/mapping.txt
