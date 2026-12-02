@@ -27,7 +27,9 @@ concurrency:
 jobs:
   publish:
     name: Build, sign and publish to internal testing
-    runs-on: ubuntu-latest
+    # Ubuntu 24.04, like the VPS: ubuntu-latest is 26.04, whose clang 21 is too new for the bindgen
+    # 0.70 that libsignal's BoringSSL uses (its bindings come out without struct fields).
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
       LIBSIGNAL_REF: smartt-0.77.1
