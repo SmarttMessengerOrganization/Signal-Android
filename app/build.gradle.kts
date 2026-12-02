@@ -178,7 +178,7 @@ android {
 
   defaultConfig {
     applicationId = "com.smarttmessenger.app"
-    versionCode = (canonicalVersionCode * maxHotfixVersions) + currentHotfixVersion
+    versionCode = (findProperty("smarttVersionCode") as String?)?.toInt() ?: ((canonicalVersionCode * maxHotfixVersions) + currentHotfixVersion) // [Smartt: release-pipeline]
     versionName = canonicalVersionName
 
     minSdk = signalMinSdkVersion
