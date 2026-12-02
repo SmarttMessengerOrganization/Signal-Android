@@ -6,6 +6,9 @@
 # repository variable ANDROID_VERSION_CODE_BASE. versionCode = ANDROID_VERSION_CODE_BASE + run number.
 #
 # The repository is public, so nothing built here is uploaded as an artifact.
+#
+# Master copy: SmarttMessengerOrganization/ai-workspace, docs/harness/06-pipeline-apps/smartt-android-internal.yml.
+# Edit it there, then paste it here (the bot's token can't push workflow files).
 
 name: Smartt Play internal testing
 
