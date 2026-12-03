@@ -123,6 +123,9 @@ jobs:
           packageName: com.smarttmessenger.app
           releaseFiles: ${{ runner.temp }}/smartt-release.aab
           releaseName: ${{ steps.version.outputs.code }} (${{ github.sha }})
-          track: internal
+          tracks: internal
           status: completed
+          # Play refuses to send the edit for review automatically while the app has changes that
+          # need review; this commits the release and leaves review to the Play Console.
+          changesNotSentForReview: true
           mappingFile: Signal-Android/app/build/outputs/mapping/playProdRelease/mapping.txt
